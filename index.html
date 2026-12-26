@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le canard de test</title>
+<meta name="description" content="Un canard en plastique qui couine et qui trouve des excuses.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦆</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bagel+Fat+One&display=swap" rel="stylesheet">
+<style>
+:root{
+  --tile:#f7b9cf; --joint:#fbd6e2; --water:#1583a8; --ink:#4a1030; --duck:#ffd21f; --beak:#f26a1b;
+  --press:100ms; --quick:220ms; --move:350ms; --out:cubic-bezier(.2,.8,.3,1); --bounce:cubic-bezier(.3,1.8,.5,1);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:flex;flex-direction:column;overflow-x:hidden;color:var(--ink);
+  font:400 1.125rem/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;
+  background:linear-gradient(var(--joint) 4px,transparent 4px) 0 0/72px 72px,
+             linear-gradient(90deg,var(--joint) 4px,transparent 4px) 0 0/72px 72px,var(--tile)}
+header{padding:clamp(1.25rem,4vw,3rem) clamp(1.25rem,5vw,4rem) 0}
+h1{margin:0;max-width:9em;font:400 clamp(2.75rem,8vw,6rem)/.95 "Bagel Fat One",system-ui,sans-serif;text-wrap:balance}
+#score{margin:.75rem 0 0;font-weight:700;font-variant-numeric:tabular-nums}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:1.5rem 1.25rem 0;position:relative;z-index:1}
+#bubble{position:relative;margin:0 0 1.25rem;max-width:24rem;min-height:3.5rem;padding:.9rem 1.25rem;background:#fff;border-radius:1.5rem;text-align:center}
+#bubble::after{content:"";position:absolute;left:50%;bottom:-13px;border:14px solid transparent;border-bottom:0;border-top-color:#fff}
+#duck{width:clamp(180px,32vw,270px);margin-bottom:-38px;padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;transition:transform var(--move) var(--out)}
+#duck svg{display:block;width:100%;transform-origin:50% 100%;transition:transform var(--quick) var(--bounce)}
+#duck:active svg{transform:scale(1.08,.84);transition-duration:var(--press)}
+#duck:focus-visible{outline:4px solid var(--ink);outline-offset:6px;border-radius:2rem}
+.dry #duck{transform:translateY(12px) rotate(-14deg)}
+.tub{position:relative;overflow:hidden;background:#fff;border-top:10px solid #fff;padding:5.5rem 1.25rem 2.5rem;z-index:2}
+.water{position:absolute;inset:0;background:var(--water);transition:transform 900ms var(--out)}
+.dry .water{transform:translateY(100%)}
+.pond{position:absolute;inset:.5rem 0 auto;height:4.5rem;pointer-events:none}
+.pond svg{position:absolute;bottom:0;width:56px}
+.controls{position:relative;display:flex;flex-wrap:wrap;gap:.75rem;justify-content:center}
+.controls button{min-height:3rem;padding:.6rem 1.3rem;border:0;border-radius:99px;background:var(--duck);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;
+  touch-action:manipulation;transition:transform var(--quick) var(--bounce)}
+.controls button:active{transform:scale(.96);transition-duration:var(--press)}
+.controls button:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::after{transition:none!important}#duck:active svg{transform:none;opacity:.8}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Appuie sur le canard</h1>
+  <p id="score">Aucun couinement pour l’instant</p>
+</header>
+<main class="stage">
+  <p id="bubble" role="status">Vas-y, je ne sens rien. C’est du plastique.</p>
+  <button id="duck" aria-label="Faire couiner le canard">
+    <svg viewBox="0 0 220 190" aria-hidden="true">
+      <g id="duck-art">
+        <path d="M22 98c22 16 44 12 62 6 28-8 96-8 116-34 12 60-16 112-90 112C48 182 14 150 22 98Z" fill="#ffd21f"/>
+        <circle cx="82" cy="62" r="50" fill="#ffd21f"/>
+        <path d="M42 58C22 54 6 60 4 70c10 12 28 14 44 8Z" fill="#f26a1b"/>
+        <circle cx="66" cy="48" r="8" fill="#4a1030"/><circle cx="63" cy="45" r="2.5" fill="#fff"/>
+        <path d="M106 124c22 4 46-2 62-18 4 30-14 46-36 44-16-2-26-12-26-26Z" fill="#f5b800"/>
+      </g>
+    </svg>
+  </button>
+</main>
+<section class="tub" aria-label="La baignoire">
+  <div class="water"></div>
+  <div class="pond" aria-hidden="true"></div>
+  <div class="controls">
+    <button id="excuse">Trouver une excuse</button>
+    <button id="add">Ajouter un canard</button>
+    <button id="drain">Vider le bain</button>
+  </div>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const say = text => { $('bubble').textContent = text; };
+
+// Le stockage peut être bloqué (navigation privée) : le site marche quand même.
+let count = 0;
+try { count = Number(localStorage.getItem('couinements')) || 0; } catch {}
+const showScore = () => {
+  if (count) $('score').textContent = `${count.toLocaleString('fr-FR')} couinement${count > 1 ? 's' : ''} au compteur`;
+};
+showScore();
+
+let audio;
+function squeak(pitch = 1) {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const t = audio.currentTime, osc = audio.createOscillator(), vol = audio.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(700 * pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(1500 * pitch, t + .07);
+    osc.frequency.exponentialRampToValueAtTime(850 * pitch, t + .2);
+    vol.gain.setValueAtTime(.001, t);
+    vol.gain.exponentialRampToValueAtTime(.2, t + .02);
+    vol.gain.exponentialRampToValueAtTime(.001, t + .22);
+    osc.connect(vol).connect(audio.destination);
+    osc.start(t); osc.stop(t + .23);
+  } catch {}
+}
+
+const milestones = {
+  1: 'Couic.', 5: 'Tu comptes faire ça longtemps ?', 10: 'Dix. Les voisins t’entendent.',
+  25: 'Vingt-cinq. Tu n’avais pas un truc à faire ?', 50: 'Cinquante. On est amis, maintenant.',
+  100: 'Cent ! Il n’y a rien à gagner, mais bravo.'
+};
+$('duck').onclick = () => {
+  count++;
+  try { localStorage.setItem('couinements', count); } catch {}
+  showScore();
+  squeak(.85 + Math.random() * .35);
+  if (milestones[count]) say(milestones[count]);
+};
+
+const excuses = [
+  'Désolé du retard, mon canard refusait de sortir du bain.',
+  'Je n’ai pas vu ton message, j’avais de la mousse dans les yeux.',
+  'Je ne peux pas venir, je dois rester plat sur l’eau.',
+  'Le dossier était prêt, mais il a pris l’eau.',
+  'Ça marchait très bien sur ma baignoire.',
+  'J’ai un rendez-vous très important avec une éponge.',
+  'Ce n’est pas un bug, c’est une bulle.',
+  'Mon réveil a coulé.'
+];
+let last = -1;
+$('excuse').onclick = () => {
+  let i; do i = Math.floor(Math.random() * excuses.length); while (i === last);
+  last = i; say(excuses[i]);
+};
+
+const pond = document.querySelector('.pond'), MAX = 12;
+$('add').onclick = () => {
+  if (pond.childElementCount >= MAX) return say('Complet ! Vide le bain pour faire de la place.');
+  if (document.body.classList.contains('dry')) return say('Sans eau ? Remplis le bain d’abord.');
+  const duck = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  duck.setAttribute('viewBox', '0 0 220 190');
+  duck.innerHTML = $('duck-art').innerHTML;
+  // 7 est premier avec 12 : chaque canard a sa propre place.
+  duck.style.left = `calc((100% - 72px) * ${pond.childElementCount * 7 % MAX / (MAX - 1)} + 8px)`;
+  pond.append(duck);
+  if (!calm.matches) duck.animate([{transform:'translateX(100vw)'},{transform:'none'}], {duration:900, easing:'cubic-bezier(.2,.8,.3,1)'});
+  squeak(1.6);
+};
+
+$('drain').onclick = () => {
+  const dry = document.body.classList.toggle('dry');
+  $('drain').textContent = dry ? 'Remplir le bain' : 'Vider le bain';
+  if (dry) pond.replaceChildren();
+  say(dry ? 'Bravo. Me voilà échoué.' : 'Ah, bien mieux.');
+};
+</script>
+</body>
+</html>
